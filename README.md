@@ -24,6 +24,24 @@ for hit in m.search("where do I live?", k=5):
 print(m.auto_recall("can I eat peanuts?"))
 ```
 
+## Derived-memory store
+
+`recall_memory.store` keeps facts, lessons and traps per role in one SQLite file,
+with near-twin dedupe (cosine >= 0.85 or word Jaccard >= 0.7), an audit log,
+pins, read-only hybrid recall, and LLM extraction that keeps a fact only when its
+quote is verbatim in a user turn. Embedder and LLM are plain callables.
+
+```python
+from recall_memory import embed, store
+
+st = store.open("facts.db", embed.embed)          # f16=True stores half-size vectors
+st.add("assistant", "Prefers aisle seats on flights", kind="preference")
+print([r.text for r in st.recall("assistant", "book a flight")])
+print(st.block("assistant", "book a flight", room=2000))   # prompt-ready section
+store.ingest(st, "assistant", [("t1", "Sam", "I only drink oolong")], my_llm, user="Sam")
+embed.on_embed = lambda tokens: print("embedded", tokens)  # optional usage meter
+```
+
 ## Benchmark
 
 LongMemEval_s, 200 questions. Method: [bench/README.md](bench/README.md).

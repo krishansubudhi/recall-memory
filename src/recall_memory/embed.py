@@ -14,6 +14,7 @@ import re
 import struct
 import sys
 import unicodedata
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -25,6 +26,10 @@ PUNCT = re.compile(r"[^\W_]+|[^\w\s]|_")
 _MODEL: dict[str, Any] = {}
 
 OFF_HINT = "semantic memory off: run python -m recall_memory.embed fetch"
+
+# Optional telemetry hook: called with the token count of every embed() batch
+# (after tokenisation, before the forward pass). Set it to meter usage.
+on_embed: Callable[[int], None] | None = None
 
 # A pinned commit (not `main`, which moves) and the sha256 of each file read.
 REPO = "sentence-transformers/all-MiniLM-L6-v2"
@@ -143,6 +148,8 @@ def embed(texts: list[str]) -> Any:
     except (OSError, StopIteration, KeyError, ValueError):
         return None
     w, ids = m["w"], [tokens(t, m["vocab"]) for t in texts]
+    if on_embed is not None:
+        on_embed(sum(map(len, ids)))
     n, ln = len(ids), max(map(len, ids), default=1)
     tok, mask = np.zeros((n, ln), np.int64), np.zeros((n, ln), np.float32)
     for i, row in enumerate(ids):
